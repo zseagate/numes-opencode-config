@@ -1,0 +1,20 @@
+// Numes -> OpenCode provider 配置块模板
+// 由 scripts/setup.sh 合并进 opencode.jsonc（用 START/END 标记定位，幂等替换）
+// 两种 Key 方式：
+//   1) /connect 模式（默认推荐）：保留 env: ["NUMES_API_KEY"]，不写 Key，
+//      在 OpenCode 里 /connect 选「Numes」粘贴 API Key（存入 OpenCode 凭据库）
+//   2) 手动模式：setup.sh 传入 Key 时，settings.apiKey 写入真实 Key，配置热重载即刻生效
+//
+// Numes 免费端点只支持 reasoningEffort=high（若报 reasoning effort 相关错误需注意）
+{
+  "numes": {
+    "name": "Numes",
+    "env": ["NUMES_API_KEY"],
+    "package": "@opencode/ai/providers/openai-compatible",
+    "settings": {
+      "baseURL": "https://api.numes.ai/api/v1",
+      "apiKey": "__NUMES_API_KEY__"
+    },
+    "models": {}
+  }
+}

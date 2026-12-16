@@ -1,0 +1,5 @@
+# 本地敏感文件（Key 绝不入库）
+*.key
+*.key.md
+*.env
+secrets*

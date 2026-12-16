@@ -1,0 +1,67 @@
+{
+  "deepseek-flash-free": {
+    "modelID": "deepseek/deepseek-v4.1-flash:free",
+    "name": "DeepSeek V4.1 Flash (Numes) 免费",
+    "capabilities": {
+      "tools": true,
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    }
+  },
+  "glm-5.3-flash-uncensored-free": {
+    "modelID": "dealignai/glm-5.3-flash-uncensored-fp8:free",
+    "name": "GLM 5.3 Flash Uncensored Fp8 (Numes) 免费",
+    "capabilities": {
+      "tools": true,
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    }
+  },
+  "glm-5.3-uncensored-free": {
+    "modelID": "dealignai/glm-5.3-uncensored-fp8:free",
+    "name": "GLM 5.3 Uncensored Fp8 (Numes) 免费",
+    "capabilities": {
+      "tools": true,
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    }
+  },
+  "nemotron-3-ultra-free": {
+    "modelID": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "name": "Nemotron 3 Ultra 550B (Numes) 免费",
+    "capabilities": {
+      "tools": true,
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    }
+  },
+  "glm-5.3-flash": {
+    "modelID": "z-ai/glm-5.3-flash",
+    "name": "GLM 5.3 Flash (Numes) 免费",
+    "capabilities": {
+      "tools": true,
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 4096
+    }
+  }
+}
