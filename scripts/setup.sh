@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Numes -> OpenCode 一键配置（幂等，可重复运行）
 # 用法:
-#   bash scripts/setup.sh                          # 交互式：输入 Key，或直接回车用 /connect 模式
-#   bash scripts/setup.sh --connect                # /connect 模式：配置不写 Key，在 OpenCode 里 /connect 选 Numes 粘贴
+#   bash scripts/setup.sh                          # 交互式输入 Key（必填）
 #   NUMES_API_KEY=sk-numes-v1-xxx bash scripts/setup.sh   # 手动模式（Key 写入 settings.apiKey）
 #   bash scripts/setup.sh --key sk-numes-v1-xxx     # 手动模式（命令行参数）
 #   KEY_FILE=/path/to/key.txt bash scripts/setup.sh  # 从文件读取 Key（取第一条非空非注释行）
+#   echo sk-numes-v1-xxx | bash scripts/setup.sh     # 从标准输入读取 Key
 #   SET_DEFAULT_MODEL=1 bash scripts/setup.sh ...   # 同时把默认模型设为 numes/deepseek-flash-free
 #   OPENCODE_CONFIG=~/.config/opencode/opencode.jsonc bash scripts/setup.sh
 set -euo pipefail
@@ -17,7 +17,6 @@ SET_DEFAULT_MODEL="${SET_DEFAULT_MODEL:-0}"
 
 KEY="${NUMES_API_KEY:-}"
 KEY_FILE="${KEY_FILE:-}"
-CONNECT_MODE=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -25,39 +24,42 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || { echo "ERROR: --key 需要一个值"; exit 1; }
       KEY="$2"; shift 2 ;;
     --key=*) KEY="${1#*=}"; shift ;;
-    --connect) CONNECT_MODE=1; shift ;;
     -h|--help)
-      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
       exit 0 ;;
-    *) echo "ERROR: 未知参数: $1（支持 --key <KEY>、--connect、-h/--help）"; exit 1 ;;
+    *) echo "ERROR: 未知参数: $1（支持 --key <KEY>、-h/--help）"; exit 1 ;;
   esac
 done
 
 echo "==> 1/3 读取 Numes API Key"
-if [ "$CONNECT_MODE" = "1" ]; then
-  KEY=""
-  echo "    /connect 模式：跳过 Key，稍后在 OpenCode 里 /connect 选「Numes」粘贴"
-elif [ -z "$KEY" ] && [ -n "$KEY_FILE" ]; then
+if [ -z "$KEY" ] && [ -n "$KEY_FILE" ]; then
   if [ ! -f "$KEY_FILE" ]; then
     echo "ERROR: Key 文件不存在: $KEY_FILE"; exit 1
   fi
   KEY="$(grep -v '^[[:space:]]*#' "$KEY_FILE" | grep -v '^[[:space:]]*$' | head -1 | tr -d '[:space:]' || true)"
   [ -n "$KEY" ] || { echo "ERROR: 在 $KEY_FILE 里没找到 Key"; exit 1; }
 elif [ -z "$KEY" ] && [ -t 0 ]; then
-  read -rsp "Numes API Key（sk-numes-v1-...，直接回车改用 /connect 模式）: " KEY
+  read -rsp "Numes API Key（sk-numes-v1-...，必填）: " KEY
   echo
+elif [ -z "$KEY" ]; then
+  # 非交互环境：支持从标准输入读取（echo KEY | setup.sh）
+  read -r KEY || true
 fi
-if [ -z "$KEY" ] && [ "$CONNECT_MODE" != "1" ]; then
-  echo "    未提供 Key，使用 /connect 模式（配置不写 Key）"
+if [ -z "$KEY" ]; then
+  echo "ERROR: 没有提供 API Key。请用以下任一方式："
+  echo "  bash scripts/setup.sh                      # 交互式输入"
+  echo "  NUMES_API_KEY=sk-numes-v1-xxx bash scripts/setup.sh"
+  echo "  bash scripts/setup.sh --key sk-numes-v1-xxx"
+  echo "  KEY_FILE=/path/to/key.txt bash scripts/setup.sh"
+  exit 1
 fi
-if [ -n "$KEY" ]; then
-  KEY="$(printf '%s' "$KEY" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-  if ! printf '%s' "$KEY" | grep -qE '^[A-Za-z0-9._~+/=-]+$'; then
-    echo "ERROR: Key 格式不对（含空白或非法字符），请重新复制"
-    exit 1
-  fi
-  echo "    Key 已读取（长度 ${#KEY}）"
+
+KEY="$(printf '%s' "$KEY" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+if ! printf '%s' "$KEY" | grep -qE '^[A-Za-z0-9._~+/=-]+$'; then
+  echo "ERROR: Key 格式不对（含空白或非法字符），请重新复制"
+  exit 1
 fi
+echo "    Key 已读取（长度 ${#KEY}）"
 
 echo "==> 2/3 生成 providers 配置块并合并到 $CONFIG"
 mkdir -p "$(dirname "$CONFIG")"
@@ -190,12 +192,8 @@ def insert_into_root(text, body):
 provider = json.loads(strip_comments(open(tpl_path).read()))
 models = json.loads(open(models_path).read())
 
-if key:
-    # 手动模式：apiKey 直接写入 settings（不用环境变量引用，配置热重载即刻生效）
-    provider["numes"]["settings"]["apiKey"] = key
-else:
-    # /connect 模式：不写 Key，保留 env: ["NUMES_API_KEY"]，Key 存入 OpenCode 凭据库
-    provider["numes"]["settings"].pop("apiKey", None)
+# 手动模式：apiKey 直接写入 settings（不用环境变量引用，配置热重载即刻生效）
+provider["numes"]["settings"]["apiKey"] = key
 
 # 按 models.json 生成模型表（保留 modelID/name/capabilities/limit）
 def model_entry(mid, m):
@@ -269,10 +267,9 @@ if not text.endswith("\n"):
     text += "\n"
 with open(cfg, "w") as f:
     f.write(text)
-if key:
-    # 配置里含明文 Key，收紧权限
-    os.chmod(cfg, 0o600)
-print("    配置合并完成，JSON 合法" + ("（含明文 Key，文件权限已设为 600）" if key else "（/connect 模式，配置不含 Key）"))
+# 配置里含明文 Key，收紧权限
+os.chmod(cfg, 0o600)
+print("    配置合并完成，JSON 合法（含明文 Key，文件权限已设为 600）")
 PY
 
 echo "==> 3/3 完成"
@@ -281,12 +278,7 @@ echo "验证："
 echo "  opencode models | grep numes"
 echo "  opencode run -m numes/deepseek-flash-free 'Reply with exactly: OK'"
 echo
-if [ -z "$KEY" ]; then
-  echo "下一步：在 OpenCode 里输入 /connect -> 选「Numes」-> 粘贴 API Key（存入凭据库，立即生效）"
-  echo "然后 /models 选择 numes 下的模型（如 numes/deepseek-flash-free）"
-else
-  echo "在 OpenCode 里 /models 选择「Numes」分组下的模型（无需重启）"
-fi
+echo "在 OpenCode 里 /models 选择「Numes」分组下的模型（无需重启）"
 if [ "$SET_DEFAULT_MODEL" = "1" ]; then
   echo "已设置默认模型: numes/deepseek-flash-free"
 fi
